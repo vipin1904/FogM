@@ -1,0 +1,258 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FogM — Intelligent Train Connection Risk & Alert System.
+  Cost-optimized serverless architecture designed to stay well within $100 AWS credits.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Description: Secret key for HMAC-SHA256 JWT signing (pass via --parameter-overrides, never commit).
+  CorsOrigin:
+    Type: String
+    Default: '*'
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for AWS Budget alerts ($10, $25, $50, $75, $90).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        FOGM_MODE: aws
+        DYNAMODB_TABLE_USERS: !Ref UsersTable
+        DYNAMODB_TABLE_JOURNEYS: !Ref JourneysTable
+        DYNAMODB_TABLE_ALERTS: !Ref AlertsTable
+        SNS_TOPIC_ARN: !Ref FogmAlertsTopic
+        JWT_SECRET: !Ref JwtSecret
+        CORS_ORIGIN: !Ref CorsOrigin
+
+Resources:
+  # 1. API Gateway HTTP API (lower cost than REST API)
+  FogmHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Environment
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+
+  # 2. Modular API Lambda Function
+  FogmApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogm-api-${Environment}
+      CodeUri: ../backend/dist
+      Handler: functions/apiHandler.handler
+      Timeout: 10
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JourneysTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FogmAlertsTopic.TopicName
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogmHttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  FogmApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogm-api-${Environment}
+      RetentionInDays: 7
+
+  # 3. EventBridge Scheduled Monitoring Lambda
+  FogmMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogm-monitor-${Environment}
+      CodeUri: ../backend/dist
+      Handler: functions/monitorJourneys.handler
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JourneysTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FogmAlertsTopic.TopicName
+      Events:
+        MonitorSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Name: !Sub fogm-monitor-schedule-${Environment}
+            Description: Periodically evaluates active FogM journeys for connection risks
+            Enabled: true
+
+  FogmMonitorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogm-monitor-${Environment}
+      RetentionInDays: 7
+
+  # 4. DynamoDB On-Demand Tables (zero idle cost)
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogm-users-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  JourneysTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogm-journeys-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: journeyId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: journeyId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserJourneysIndex
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogm-alerts-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: eventKey
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: eventKey
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserAlertsIndex
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # 5. Amazon SNS Topic for Meaningful Alerts
+  FogmAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogm-alerts-${Environment}
+      DisplayName: FogM Connection Alerts
+
+  # 6. AWS Budget Alerts ($10, $25, $50, $75, $90) — Notification only, NOT a hard cap
+  FogmMonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub fogm-credit-guard-${Environment}
+        BudgetLimit:
+          Amount: 100
+          Unit: USD
+        TimeUnit: MONTHLY
+        BudgetType: COST
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 10
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 25
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 75
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 90
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  ApiEndpoint:
+    Description: FogM HTTP API Gateway endpoint URL
+    Value: !Sub https://${FogmHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}
+  AlertsTopicArn:
+    Description: Amazon SNS Topic ARN for FogM alerts
+    Value: !Ref FogmAlertsTopic
+  UsersTableName:
+    Value: !Ref UsersTable
+  JourneysTableName:
+    Value: !Ref JourneysTable
+  AlertsTableName:
+    Value: !Ref AlertsTable
