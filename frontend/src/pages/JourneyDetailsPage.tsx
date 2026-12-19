@@ -104,6 +104,27 @@ export function JourneyDetailsPage() {
             </button>
           </div>
 
+          {/* Plain-English "Can I make my next train?" Answer Banner */}
+          {journey.connections[0] && (
+            <div
+              className={`rounded-2xl border-2 p-5 shadow-sm ${RISK_STYLES[journey.overallRiskLevel].border} ${RISK_STYLES[journey.overallRiskLevel].bgSoft}`}
+            >
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                Can I Make My Next Train?
+              </div>
+              <div className="text-xl font-bold text-slate-900 mb-1">
+                {journey.overallRiskLevel === 'LOW' && 'Yes — You are comfortably on track.'}
+                {journey.overallRiskLevel === 'MODERATE' &&
+                  'Yes, but it is getting tight — keep watching.'}
+                {journey.overallRiskLevel === 'HIGH' &&
+                  'Unlikely — Your connection is at high risk.'}
+                {journey.overallRiskLevel === 'CRITICAL' &&
+                  'Very Unlikely — Prepare to take an alternative train.'}
+              </div>
+              <p className="text-sm text-slate-700">{journey.connections[0].risk.recommendedAction}</p>
+            </div>
+          )}
+
           {/* Demo Simulation Control Panel */}
           <DemoControlPanel onSimulate={handleSimulate} loading={simulating} />
 

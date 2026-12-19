@@ -22,11 +22,77 @@ function toLocalInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function defaultLegs(): LegForm[] {
+function buildPresetLegs(preset: 'DEL_DDN' | 'BOM_ADI' | 'HWH_NDLS'): LegForm[] {
   const base = new Date();
   base.setDate(base.getDate() + 1);
-  base.setHours(6, 0, 0, 0);
 
+  if (preset === 'DEL_DDN') {
+    base.setHours(4, 15, 0, 0);
+    const l1Arr = new Date(base.getTime() + 195 * 60_000);
+    const l2Dep = new Date(l1Arr.getTime() + 55 * 60_000);
+    const l2Arr = new Date(l2Dep.getTime() + 85 * 60_000);
+    return [
+      {
+        trainNumber: '12017',
+        trainName: 'Dehradun Shatabdi Express',
+        fromStationCode: 'NDLS',
+        fromStationName: 'New Delhi',
+        toStationCode: 'HW',
+        toStationName: 'Haridwar Junction',
+        scheduledDepartureLocal: toLocalInput(base),
+        scheduledArrivalLocal: toLocalInput(l1Arr),
+        departurePlatform: '2',
+        arrivalPlatform: '1',
+      },
+      {
+        trainNumber: '14119',
+        trainName: 'Kathgodam - Dehradun Express',
+        fromStationCode: 'HW',
+        fromStationName: 'Haridwar Junction',
+        toStationCode: 'DDN',
+        toStationName: 'Dehradun',
+        scheduledDepartureLocal: toLocalInput(l2Dep),
+        scheduledArrivalLocal: toLocalInput(l2Arr),
+        departurePlatform: '3',
+        arrivalPlatform: '1',
+      },
+    ];
+  }
+
+  if (preset === 'HWH_NDLS') {
+    base.setHours(16, 50, 0, 0);
+    const l1Arr = new Date(base.getTime() + 620 * 60_000);
+    const l2Dep = new Date(l1Arr.getTime() + 50 * 60_000);
+    const l2Arr = new Date(l2Dep.getTime() + 330 * 60_000);
+    return [
+      {
+        trainNumber: '12301',
+        trainName: 'Howrah Rajdhani Express',
+        fromStationCode: 'HWH',
+        fromStationName: 'Howrah Junction',
+        toStationCode: 'CNB',
+        toStationName: 'Kanpur Central',
+        scheduledDepartureLocal: toLocalInput(base),
+        scheduledArrivalLocal: toLocalInput(l1Arr),
+        departurePlatform: '9',
+        arrivalPlatform: '4',
+      },
+      {
+        trainNumber: '12451',
+        trainName: 'Shram Shakti Express',
+        fromStationCode: 'CNB',
+        fromStationName: 'Kanpur Central',
+        toStationCode: 'NDLS',
+        toStationName: 'New Delhi',
+        scheduledDepartureLocal: toLocalInput(l2Dep),
+        scheduledArrivalLocal: toLocalInput(l2Arr),
+        departurePlatform: '2',
+        arrivalPlatform: '6',
+      },
+    ];
+  }
+
+  base.setHours(6, 0, 0, 0);
   const l1Arr = new Date(base.getTime() + 180 * 60_000);
   const l2Dep = new Date(l1Arr.getTime() + 45 * 60_000);
   const l2Arr = new Date(l2Dep.getTime() + 110 * 60_000);
@@ -57,6 +123,10 @@ function defaultLegs(): LegForm[] {
       arrivalPlatform: '2',
     },
   ];
+}
+
+function defaultLegs(): LegForm[] {
+  return buildPresetLegs('BOM_ADI');
 }
 
 export function CreateJourneyPage() {
@@ -139,9 +209,47 @@ export function CreateJourneyPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900">Plan Connecting Journey</h1>
           <p className="text-sm text-slate-500">
-            Enter your connecting Indian Railway trains. FogM will compute station transfer times,
-            platform allowances, and connection risk.
+            Pick a quick route preset below or enter your own connecting Indian Railway trains.
           </p>
+        </div>
+
+        {/* 1-Click Popular Route Presets */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-sm">
+          <div className="text-xs font-semibold text-slate-700 mb-2">
+            Quick Fill Popular Indian Railway Routes
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTitle('Delhi → Haridwar → Dehradun');
+                setLegs(buildPresetLegs('DEL_DDN'));
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+            >
+              Delhi → Haridwar → Dehradun
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTitle('Mumbai → Vadodara → Ahmedabad');
+                setLegs(buildPresetLegs('BOM_ADI'));
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+            >
+              Mumbai → Vadodara → Ahmedabad
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTitle('Howrah → Kanpur → New Delhi');
+                setLegs(buildPresetLegs('HWH_NDLS'));
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+            >
+              Howrah → Kanpur → New Delhi
+            </button>
+          </div>
         </div>
 
         {error && (

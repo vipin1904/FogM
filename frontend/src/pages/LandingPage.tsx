@@ -115,6 +115,42 @@ export function LandingPage() {
 
         {/* Core Differentiators */}
         <section className="max-w-5xl mx-auto px-4 sm:px-6 py-16">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl font-bold text-slate-900">How FogM Helps in 3 Simple Steps</h2>
+            <p className="text-sm text-slate-600 mt-1">
+              Built for everyday Indian Railway passengers—no railway jargon required.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div className="bg-white p-5 rounded-xl border border-slate-200">
+              <div className="w-7 h-7 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center mb-3">
+                1
+              </div>
+              <h3 className="font-semibold text-slate-900 mb-1">Add Your Connecting Trains</h3>
+              <p className="text-sm text-slate-600">
+                Pick a popular route preset or enter your Train 1 and Train 2 details in seconds.
+              </p>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-slate-200">
+              <div className="w-7 h-7 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center mb-3">
+                2
+              </div>
+              <h3 className="font-semibold text-slate-900 mb-1">See If You Can Make It</h3>
+              <p className="text-sm text-slate-600">
+                FogM checks platform change time, station size, and your walking buffer—not just raw delay minutes.
+              </p>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-slate-200">
+              <div className="w-7 h-7 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center mb-3">
+                3
+              </div>
+              <h3 className="font-semibold text-slate-900 mb-1">Get Calm, Actionable Alerts</h3>
+              <p className="text-sm text-slate-600">
+                No spam on minor 5-minute slips. Get notified only when your connection is truly at risk, with next-train options.
+              </p>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white p-6 rounded-xl border border-slate-200">
               <Clock className="w-8 h-8 text-sky-600 mb-3" />

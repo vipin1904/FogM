@@ -85,9 +85,10 @@ export function DemoControlPanel({ onSimulate, loading }: DemoControlPanelProps)
         </button>
       </div>
 
-      <p className="text-xs text-slate-500 mb-3">
-        Trigger realistic Indian Railway delay & platform events to watch FogM recalculate
-        connection feasibility, generate deduplicated alerts, and surface alternatives in real time.
+      <p className="text-xs text-slate-600 mb-3">
+        <strong>Try the 3-step demo:</strong> Click <strong>1. On Time</strong> →{' '}
+        <strong>2. +25m Delay</strong> → <strong>3. +45m Delay</strong> to watch FogM recalculate
+        your transfer window, generate a deduplicated alert, and suggest alternative trains.
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
