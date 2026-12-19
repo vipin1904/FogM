@@ -20,11 +20,14 @@ When travelling on two or more connecting trains, a delay on the first train cre
 
 ## Key Features
 
-- **Connection Risk Intelligence Engine (`backend/src/risk-engine/`):** Calculates actual transfer feasibility (`availableTransferTime - requiredTransferTime`) using Indian Railway station transfer profiles, platform-change penalties, passenger safety buffers, delay trends, and data freshness.
-- **Transparent Confidence & Plain-English Reasoning:** Explains *why* a connection is `LOW`, `MODERATE`, `HIGH`, or `CRITICAL` risk and never claims 100% certainty.
-- **Intelligent Deduplicated Alert Engine (`backend/src/services/alertEngine.ts`):** Notifies only on meaningful risk escalations, recovery to safe, or newly reachable alternatives — backed by Amazon SNS and an In-App Notification Center with conditional-write deduplication.
-- **Alternative Train Recommendations:** Surfaces reachable onward trains when risk becomes `HIGH` or `CRITICAL`, clearly distinguishing simulated demo data from verified railway feeds.
-- **Interactive Demo Mode:** Built-in simulation controls (`On Time`, `+10m`, `+25m`, `+45m`, `Critical Delay`, `Connecting Train Delayed`, `Platform Change`, `Alternative Available`) so judges can experience the full product in under 3 minutes without external railway API keys.
+- **Beginner-Friendly, Mobile-First UI:** Designed for everyday Indian Railway passengers with friendly status labels (*Looking Good*, *Getting Tight*, *Connection at Risk*, *Action Needed*), simple 4-tab navigation with a mobile bottom bar, and a welcoming landing page.
+- **Visual Connection Runway & Vertical Timeline:** Shows an animated side-by-side bar comparing *Time you actually have* vs. *Time you need to walk & change platforms*, paired with a clean step-by-step vertical timeline.
+- **Connection Risk Intelligence Engine (`backend/src/risk-engine/`):** Calculates actual transfer feasibility using Indian Railway station transfer profiles, platform-change penalties, passenger safety buffers, delay trends, and data freshness—with bounded confidence scores (never claiming 100%).
+- **What-If Simulator & Ask FogM Assistant:** Test scenarios (*On time*, *10/25/45 min late*, *Connecting train delayed*, *Platform changed*) with Before → After comparisons and get instant, deterministic answers from real journey data (zero paid AI APIs).
+- **Intelligent Deduplicated Alerts:** Plain-English notifications showing *What happened*, *Why it matters*, and *What you can do*, backed by Amazon SNS and DynamoDB conditional-write deduplication.
+- **Transparent Demo Mode:** All practice train timings and alternative suggestions are clearly labeled as simulated data (`isSimulated: true`), never presented as live IRCTC/NTES feeds.
+
+See [Architecture](docs/architecture.md), [API Documentation](docs/api-documentation.md), [Deployment Guide](docs/deployment.md), and [3-Minute Demo Script](docs/demo-script.md).
 
 ---
 
@@ -37,7 +40,7 @@ When travelling on two or more connecting trains, a delay on the first train cre
 - **Notifications:** Amazon SNS + In-App Notification Center
 - **Infrastructure as Code:** AWS SAM (`infrastructure/template.yaml`) with least-privilege IAM policies and AWS Budget alerts at $10, $25, $50, $75, and $90.
 
-See [Architecture](docs/architecture.md), [Cost Estimation](docs/cost-estimation.md), [API Documentation](docs/api-documentation.md), and [Deployment Guide](docs/deployment.md).
+See [Architecture](docs/architecture.md), [API Documentation](docs/api-documentation.md), and [Deployment Guide](docs/deployment.md).
 
 ---
 

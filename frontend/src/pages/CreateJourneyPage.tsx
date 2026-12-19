@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash2, TrainFront } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Trash2, TrainFront } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { api } from '../services/api';
 
@@ -96,7 +96,6 @@ function buildPresetLegs(preset: 'DEL_DDN' | 'BOM_ADI' | 'HWH_NDLS'): LegForm[] 
   const l1Arr = new Date(base.getTime() + 180 * 60_000);
   const l2Dep = new Date(l1Arr.getTime() + 45 * 60_000);
   const l2Arr = new Date(l2Dep.getTime() + 110 * 60_000);
-
   return [
     {
       trainNumber: '12951',
@@ -125,17 +124,14 @@ function buildPresetLegs(preset: 'DEL_DDN' | 'BOM_ADI' | 'HWH_NDLS'): LegForm[] 
   ];
 }
 
-function defaultLegs(): LegForm[] {
-  return buildPresetLegs('BOM_ADI');
-}
-
 export function CreateJourneyPage() {
   const navigate = useNavigate();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState('Delhi → Haridwar → Dehradun');
   const [passengerCount, setPassengerCount] = useState(1);
   const [preferredBufferMinutes, setPreferredBufferMinutes] = useState(10);
   const [customTransfer, setCustomTransfer] = useState('');
-  const [legs, setLegs] = useState<LegForm[]>(defaultLegs);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [legs, setLegs] = useState<LegForm[]>(() => buildPresetLegs('DEL_DDN'));
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -173,9 +169,23 @@ export function CreateJourneyPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    // Friendly client-side validation
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i];
+      if (!l.fromStationName.trim() || !l.toStationName.trim()) {
+        setError(`Please enter station names for Train ${i + 1}.`);
+        return;
+      }
+      if (Date.parse(l.scheduledArrivalLocal) <= Date.parse(l.scheduledDepartureLocal)) {
+        setError(`Train ${i + 1}: Arrival time must be after departure time.`);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      const payload = {
+      const res = await api.createJourney({
         title: title.trim() || undefined,
         passengerCount,
         preferredBufferMinutes,
@@ -193,11 +203,10 @@ export function CreateJourneyPage() {
           departurePlatform: l.departurePlatform || undefined,
           arrivalPlatform: l.arrivalPlatform || undefined,
         })),
-      };
-      const res = await api.createJourney(payload);
+      });
       navigate(`/journeys/${res.journey.journeyId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create journey');
+      setError(err instanceof Error ? err.message : 'Could not save your journey. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -207,123 +216,64 @@ export function CreateJourneyPage() {
     <AppLayout>
       <div className="max-w-3xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-slate-900">Plan Connecting Journey</h1>
-          <p className="text-sm text-slate-500">
-            Pick a quick route preset below or enter your own connecting Indian Railway trains.
+          <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">
+            Where are you travelling?
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 mt-1">
+            Pick a popular route below or fill in your connecting trains.
           </p>
         </div>
 
-        {/* 1-Click Popular Route Presets */}
+        {/* 1-Click Route Presets */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-sm">
-          <div className="text-xs font-semibold text-slate-700 mb-2">
-            Quick Fill Popular Indian Railway Routes
+          <div className="text-xs font-semibold text-slate-600 mb-2.5">
+            Quick fill a sample route
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTitle('Delhi → Haridwar → Dehradun');
-                setLegs(buildPresetLegs('DEL_DDN'));
-              }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
-            >
-              Delhi → Haridwar → Dehradun
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTitle('Mumbai → Vadodara → Ahmedabad');
-                setLegs(buildPresetLegs('BOM_ADI'));
-              }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
-            >
-              Mumbai → Vadodara → Ahmedabad
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTitle('Howrah → Kanpur → New Delhi');
-                setLegs(buildPresetLegs('HWH_NDLS'));
-              }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
-            >
-              Howrah → Kanpur → New Delhi
-            </button>
+            {(
+              [
+                ['DEL_DDN', 'Delhi → Haridwar → Dehradun'],
+                ['BOM_ADI', 'Mumbai → Vadodara → Ahmedabad'],
+                ['HWH_NDLS', 'Howrah → Kanpur → New Delhi'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setTitle(label);
+                  setLegs(buildPresetLegs(key));
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                  title === label
+                    ? 'bg-brand-soft text-brand-accent border-blue-200'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+          <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Journey Title (optional)
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Mumbai → Vadodara → Ahmedabad"
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Passengers</label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={passengerCount}
-                onChange={(e) => setPassengerCount(Number(e.target.value))}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Preferred Safety Buffer (minutes)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={90}
-                value={preferredBufferMinutes}
-                onChange={(e) => setPreferredBufferMinutes(Number(e.target.value))}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Override Station Transfer Time (minutes, optional)
-              </label>
-              <input
-                type="number"
-                min={3}
-                max={60}
-                value={customTransfer}
-                onChange={(e) => setCustomTransfer(e.target.value)}
-                placeholder="Leave blank to use FogM station profile / estimate"
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
-          </div>
-
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
           {legs.map((leg, idx) => (
             <div
               key={idx}
               className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-semibold text-slate-900">
-                  <TrainFront className="w-4 h-4 text-sky-600" />
-                  <span>Train {idx + 1}</span>
+                <div className="flex items-center gap-2 font-bold text-navy-900">
+                  <div className="w-8 h-8 rounded-lg bg-brand-soft text-brand-accent flex items-center justify-center">
+                    <TrainFront className="w-4 h-4" />
+                  </div>
+                  <span>{idx === 0 ? 'First train' : `Connecting train ${idx}`}</span>
                 </div>
                 {legs.length > 2 && (
                   <button
@@ -337,122 +287,221 @@ export function CreateJourneyPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Train Number</label>
-                  <input
-                    required
-                    value={leg.trainNumber}
-                    onChange={(e) => updateLeg(idx, 'trainNumber', e.target.value)}
-                    placeholder="12017"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">Train Name</label>
-                  <input
-                    required
-                    value={leg.trainName}
-                    onChange={(e) => updateLeg(idx, 'trainName', e.target.value)}
-                    placeholder="Dehradun Shatabdi Express"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">From Station Code</label>
-                  <input
-                    required
-                    value={leg.fromStationCode}
-                    onChange={(e) => updateLeg(idx, 'fromStationCode', e.target.value)}
-                    placeholder="NDLS"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">From Station Name</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {idx === 0 ? 'Starting station' : 'Connecting station'}
+                  </label>
                   <input
                     required
                     value={leg.fromStationName}
                     onChange={(e) => updateLeg(idx, 'fromStationName', e.target.value)}
-                    placeholder="New Delhi"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    placeholder={idx === 0 ? 'Enter your starting station' : 'Enter connecting station'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">To Station Code</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Station code
+                  </label>
                   <input
                     required
-                    value={leg.toStationCode}
-                    onChange={(e) => updateLeg(idx, 'toStationCode', e.target.value)}
-                    placeholder="HW"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase"
+                    value={leg.fromStationCode}
+                    onChange={(e) => updateLeg(idx, 'fromStationCode', e.target.value)}
+                    placeholder="e.g., NDLS"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-accent"
                   />
                 </div>
+
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">To Station Name</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {idx === legs.length - 1 ? 'Destination station' : 'Next station (change here)'}
+                  </label>
                   <input
                     required
                     value={leg.toStationName}
                     onChange={(e) => updateLeg(idx, 'toStationName', e.target.value)}
-                    placeholder="Haridwar Junction"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    placeholder={idx === legs.length - 1 ? 'Enter your destination' : 'Enter connecting station'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Scheduled Departure</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Station code
+                  </label>
+                  <input
+                    required
+                    value={leg.toStationCode}
+                    onChange={(e) => updateLeg(idx, 'toStationCode', e.target.value)}
+                    placeholder="e.g., HW"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-accent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Train number
+                  </label>
+                  <input
+                    required
+                    value={leg.trainNumber}
+                    onChange={(e) => updateLeg(idx, 'trainNumber', e.target.value)}
+                    placeholder={
+                      idx === 0 ? 'Enter your first train number' : 'Enter your connecting train number'
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Train name
+                  </label>
+                  <input
+                    required
+                    value={leg.trainName}
+                    onChange={(e) => updateLeg(idx, 'trainName', e.target.value)}
+                    placeholder="e.g., Dehradun Shatabdi Express"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Departure time
+                  </label>
                   <input
                     type="datetime-local"
                     required
                     value={leg.scheduledDepartureLocal}
                     onChange={(e) => updateLeg(idx, 'scheduledDepartureLocal', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Scheduled Arrival</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Arrival time
+                  </label>
                   <input
                     type="datetime-local"
                     required
                     value={leg.scheduledArrivalLocal}
                     onChange={(e) => updateLeg(idx, 'scheduledArrivalLocal', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-accent"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">
-                    Departure Platform (optional)
-                  </label>
-                  <input
-                    value={leg.departurePlatform}
-                    onChange={(e) => updateLeg(idx, 'departurePlatform', e.target.value)}
-                    placeholder="2"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">
-                    Arrival Platform (optional)
-                  </label>
-                  <input
-                    value={leg.arrivalPlatform}
-                    onChange={(e) => updateLeg(idx, 'arrivalPlatform', e.target.value)}
-                    placeholder="1"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
+
+                {showAdvanced && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Departure platform (optional)
+                      </label>
+                      <input
+                        value={leg.departurePlatform}
+                        onChange={(e) => updateLeg(idx, 'departurePlatform', e.target.value)}
+                        placeholder="e.g., 2"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Arrival platform (optional)
+                      </label>
+                      <input
+                        value={leg.arrivalPlatform}
+                        onChange={(e) => updateLeg(idx, 'arrivalPlatform', e.target.value)}
+                        placeholder="e.g., 1"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Collapsible Advanced Journey Settings */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="w-full px-5 py-4 flex items-center justify-between text-sm font-semibold text-navy-900 hover:bg-slate-50 transition-colors"
+            >
+              <span>Advanced journey settings (optional)</span>
+              {showAdvanced ? (
+                <ChevronUp className="w-4 h-4 text-slate-500" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-500" />
+              )}
+            </button>
+
+            {showAdvanced && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Trip nickname
+                  </label>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Delhi → Haridwar → Dehradun"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Number of passengers
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={passengerCount}
+                    onChange={(e) => setPassengerCount(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Extra safety buffer (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={90}
+                    value={preferredBufferMinutes}
+                    onChange={(e) => setPreferredBufferMinutes(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Custom station walking time (minutes, optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={3}
+                    max={60}
+                    value={customTransfer}
+                    onChange={(e) => setCustomTransfer(e.target.value)}
+                    placeholder="Leave empty to use FogM's station estimate"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
             {legs.length < 5 ? (
               <button
                 type="button"
                 onClick={addConnectingLeg}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Plus className="w-4 h-4" />
-                Add Another Connecting Train
+                Add another connecting train
               </button>
             ) : (
               <span />
@@ -461,9 +510,9 @@ export function CreateJourneyPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold disabled:opacity-50"
+              className="px-7 py-3.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-base font-semibold shadow-sm transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Creating...' : 'Save & Analyze Connection'}
+              {submitting ? 'Setting up protection...' : 'Start Protecting My Journey'}
             </button>
           </div>
         </form>

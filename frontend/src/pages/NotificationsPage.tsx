@@ -5,7 +5,23 @@ import { AppLayout } from '../components/AppLayout';
 import { RiskBadge } from '../components/RiskBadge';
 import { api } from '../services/api';
 import type { AlertNotification } from '../types/fogm';
-import { formatDateTime } from '../utils/format';
+import { formatDateTime, RISK_STYLES } from '../utils/format';
+
+function friendlyHeading(alert: AlertNotification): string {
+  switch (alert.eventType) {
+    case 'CONNECTION_RECOVERED':
+      return 'Good news! Your connection looks safe again.';
+    case 'ALTERNATIVE_FOUND':
+      return 'An alternative journey option has been identified.';
+    case 'RISK_CRITICAL':
+      return 'Your connection needs urgent attention.';
+    case 'RISK_HIGH':
+      return 'Your connection needs attention.';
+    case 'RISK_MODERATE':
+    default:
+      return 'Your available transfer time has become shorter.';
+  }
+}
 
 export function NotificationsPage() {
   const [alerts, setAlerts] = useState<AlertNotification[]>([]);
@@ -38,95 +54,107 @@ export function NotificationsPage() {
 
   return (
     <AppLayout unreadAlertsCount={unreadCount}>
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-3xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Notification Center</h1>
-            <p className="text-sm text-slate-500">
-              Deduplicated, actionable alerts — FogM suppresses duplicate notifications for the same
-              risk state.
+            <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">Notifications</h1>
+            <p className="text-sm text-slate-600 mt-0.5">
+              Only important updates — no duplicate alerts or buzzing for tiny slips.
             </p>
           </div>
           {unreadCount > 0 && (
             <button
               onClick={() => void handleMarkAll()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-navy-900 hover:bg-slate-50"
             >
               <CheckCheck className="w-4 h-4" />
-              Mark All Read
+              Mark all read
             </button>
           )}
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-            Loading notifications...
+          <div className="space-y-3">
+            <div className="h-28 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+            <div className="h-28 rounded-2xl bg-white border border-slate-200 animate-pulse" />
           </div>
         ) : alerts.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+          <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
             <Bell className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-            <h2 className="font-semibold text-slate-900 mb-1">No alerts yet</h2>
-            <p className="text-sm text-slate-500">
-              Alerts appear here when a connection escalates to High/Critical risk, recovers, or
-              finds a reachable alternative.
+            <h2 className="font-bold text-navy-900 mb-1">All quiet right now</h2>
+            <p className="text-sm text-slate-600">
+              We&apos;ll notify you here if your transfer time shrinks, a backup train is found, or
+              your connection becomes safe again.
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {alerts.map((alert) => (
-              <div
-                key={alert.alertId}
-                className={`rounded-2xl border p-4 transition-colors ${
-                  alert.read
-                    ? 'bg-white border-slate-200'
-                    : 'bg-sky-50/50 border-sky-200 shadow-sm'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <RiskBadge level={alert.riskLevel} />
-                    <span className="text-xs font-semibold text-slate-900">{alert.title}</span>
-                    {alert.isSimulated && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800">
-                        Demo
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs text-slate-400">
-                    {formatDateTime(alert.createdAtIso)}
-                  </span>
-                </div>
-
-                <p className="text-sm text-slate-700 mb-2">{alert.message}</p>
-                <p className="text-xs text-slate-600 mb-3">
-                  <strong>Action:</strong> {alert.recommendedAction}
-                </p>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                  <div className="flex items-center gap-3 text-slate-500">
-                    <Link
-                      to={`/journeys/${alert.journeyId}`}
-                      className="text-sky-600 font-medium hover:underline"
-                    >
-                      {alert.journeyTitle}
-                    </Link>
-                    <span className="inline-flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      {alert.snsPublished ? 'Published to Amazon SNS' : 'In-App Center'}
+          <div className="space-y-3.5">
+            {alerts.map((alert) => {
+              const style = RISK_STYLES[alert.riskLevel];
+              return (
+                <div
+                  key={alert.alertId}
+                  className={`rounded-2xl border-2 p-5 transition-colors ${
+                    alert.read ? 'bg-white border-slate-200' : `${style.bgSoft} ${style.border}`
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RiskBadge level={alert.riskLevel} />
+                      {alert.isSimulated && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                          Demo Data
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-slate-500">
+                      {formatDateTime(alert.createdAtIso)}
                     </span>
                   </div>
 
-                  {!alert.read && (
-                    <button
-                      onClick={() => void handleMarkRead(alert.alertId)}
-                      className="text-xs font-semibold text-navy-900 hover:underline"
-                    >
-                      Mark as read
-                    </button>
-                  )}
+                  <h3 className="text-base font-bold text-navy-900 mb-2">
+                    {friendlyHeading(alert)}
+                  </h3>
+
+                  <div className="space-y-1.5 text-sm text-slate-700 mb-3">
+                    <p>
+                      <strong className="text-navy-900">What happened:</strong> {alert.title}
+                    </p>
+                    <p>
+                      <strong className="text-navy-900">Why it matters:</strong> {alert.message}
+                    </p>
+                    <p>
+                      <strong className="text-navy-900">What you can do:</strong>{' '}
+                      {alert.recommendedAction}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-slate-500">
+                      <Link
+                        to={`/journeys/${alert.journeyId}`}
+                        className="text-brand-accent font-semibold hover:underline"
+                      >
+                        View {alert.journeyTitle}
+                      </Link>
+                      <span className="inline-flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        {alert.snsPublished ? 'Sent via Amazon SNS' : 'Saved in app'}
+                      </span>
+                    </div>
+
+                    {!alert.read && (
+                      <button
+                        onClick={() => void handleMarkRead(alert.alertId)}
+                        className="text-xs font-semibold text-navy-900 hover:underline"
+                      >
+                        Mark as read
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

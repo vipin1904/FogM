@@ -4,11 +4,13 @@ import {
   AlertCircle,
   ArrowRight,
   Clock,
+  FlaskConical,
   PlusCircle,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
+import { AskFogm } from '../components/AskFogm';
 import { ConfidenceBadge, RiskBadge } from '../components/RiskBadge';
 import { api } from '../services/api';
 import type { AlertNotification, Journey } from '../types/fogm';
@@ -34,7 +36,6 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadData(true);
-    // Lightweight 10-second polling for live monitoring without WebSockets/EC2 cost
     const timer = setInterval(() => void loadData(true), 10_000);
     return () => clearInterval(timer);
   }, [loadData]);
@@ -48,38 +49,42 @@ export function DashboardPage() {
 
   return (
     <AppLayout unreadAlertsCount={unreadCount}>
+      {/* Friendly Greeting */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Active Journeys</h1>
-          <p className="text-sm text-slate-500">
-            Real-time connection feasibility monitoring · Auto-refreshes every 10s
+          <h1 className="text-2xl sm:text-3xl font-bold text-navy-900">
+            Hello, Passenger 👋
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 mt-0.5">
+            Let&apos;s keep your journey on track.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => void loadData(false)}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <Link
             to="/journeys/new"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold transition-colors"
           >
             <PlusCircle className="w-4 h-4" />
-            Plan Journey
+            Add Journey
           </Link>
         </div>
       </div>
 
+      {/* Unread Alert Callout */}
       {unreadCount > 0 && (
-        <div className="mb-6 bg-orange-50 border border-orange-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-6 bg-orange-50 border border-orange-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm text-orange-900">
             <AlertCircle className="w-5 h-5 text-orange-600 shrink-0" />
             <span>
-              You have <strong>{unreadCount}</strong> unread connection alert
+              Your connection has <strong>{unreadCount}</strong> new update
               {unreadCount > 1 ? 's' : ''}.
             </span>
           </div>
@@ -87,138 +92,165 @@ export function DashboardPage() {
             to="/notifications"
             className="text-xs font-semibold text-orange-800 hover:underline"
           >
-            View Notification Center →
+            Open Notifications →
           </Link>
         </div>
       )}
 
+      {/* Loading Skeleton */}
       {loading ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-          Loading your journeys...
+        <div className="space-y-4">
+          <div className="h-52 rounded-3xl bg-white border border-slate-200 animate-pulse" />
+          <div className="h-32 rounded-2xl bg-white border border-slate-200 animate-pulse" />
         </div>
       ) : journeys.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
-          <h2 className="text-lg font-semibold text-slate-900 mb-2">No active journeys yet</h2>
-          <p className="text-sm text-slate-500 mb-5">
-            Add your connecting Indian Railway trains to start monitoring connection risk.
+        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
+          <h2 className="text-xl font-bold text-navy-900 mb-2">No upcoming journey yet</h2>
+          <p className="text-sm text-slate-600 mb-6 max-w-md mx-auto">
+            Tell FogM your connecting trains and we&apos;ll watch your transfer time for you.
           </p>
           <Link
             to="/journeys/new"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-900 text-white text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold"
           >
             <PlusCircle className="w-4 h-4" />
-            Create Your First Journey
+            Start Protecting My Journey
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5">
-          {journeys.map((journey) => {
+        <div className="space-y-6">
+          {journeys.map((journey, idx) => {
             const primaryConn = journey.connections[0];
             const firstLeg = journey.legs[0];
             const nextLeg = journey.legs[1];
             const style = RISK_STYLES[journey.overallRiskLevel];
 
             return (
-              <div
-                key={journey.journeyId}
-                className={`bg-white rounded-2xl border-2 ${style.border} p-5 shadow-sm transition-shadow hover:shadow-md`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <h2 className="text-lg font-bold text-slate-900">{journey.title}</h2>
-                      {journey.isDemo && (
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-100 text-amber-800">
-                          Simulated Demo
-                        </span>
+              <div key={journey.journeyId} className="space-y-4">
+                <div
+                  className={`bg-white rounded-3xl border-2 ${style.border} p-5 sm:p-6 shadow-sm transition-all`}
+                >
+                  {/* Card Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        Your Upcoming Journey
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-bold text-navy-900">
+                        {journey.title}
+                      </h2>
+                      {firstLeg && nextLeg && (
+                        <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                          Train 1: {firstLeg.fromStationName} to {firstLeg.toStationName} · Train 2:{' '}
+                          {nextLeg.fromStationName} to {nextLeg.toStationName}
+                        </p>
                       )}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {journey.passengerCount} passenger{journey.passengerCount > 1 ? 's' : ''} ·
-                      Buffer: {journey.preferredBufferMinutes}m · Last updated:{' '}
-                      {formatDateTime(journey.lastMonitoredIso)}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RiskBadge level={journey.overallRiskLevel} />
+                      {primaryConn && (
+                        <ConfidenceBadge
+                          score={primaryConn.risk.confidence.score}
+                          level={primaryConn.risk.confidence.level}
+                        />
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RiskBadge level={journey.overallRiskLevel} />
-                    {primaryConn && (
-                      <ConfidenceBadge
-                        score={primaryConn.risk.confidence.score}
-                        level={primaryConn.risk.confidence.level}
-                      />
-                    )}
-                  </div>
-                </div>
 
-                {primaryConn && firstLeg && nextLeg && (
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500 uppercase">Predicted Arrival</div>
-                      <div className="text-sm font-semibold text-slate-900">
-                        {formatTime(firstLeg.predictedArrivalIso)} at {firstLeg.toStationCode}
+                  {/* Friendly Answer Sentence */}
+                  {primaryConn && firstLeg && nextLeg && (
+                    <div className={`rounded-2xl ${style.bgSoft} border ${style.border} p-4 mb-5`}>
+                      <div className="text-base sm:text-lg font-bold text-navy-900 mb-1">
+                        {journey.overallRiskLevel === 'LOW' &&
+                          'Your journey is safe. Everything looks on schedule.'}
+                        {journey.overallRiskLevel === 'MODERATE' &&
+                          'Your next train is still reachable, but time is getting short.'}
+                        {journey.overallRiskLevel === 'HIGH' &&
+                          'Your connection is at risk. Please stay ready and check backup options.'}
+                        {journey.overallRiskLevel === 'CRITICAL' &&
+                          'Action needed. You may miss your next train without an alternative.'}
                       </div>
-                      <div className="text-xs text-slate-600">
+                      <p className="text-sm text-slate-700">
                         {firstLeg.delayMinutes > 0
-                          ? `+${firstLeg.delayMinutes}m delay`
-                          : 'On schedule'}
+                          ? `Your first train is running ${firstLeg.delayMinutes} minutes late. `
+                          : 'Your first train is running on time. '}
+                        {primaryConn.risk.availableTransferMinutes <= 0
+                          ? 'There is currently no transfer time remaining.'
+                          : `You currently have approximately ${primaryConn.risk.availableTransferMinutes} minutes to change trains.`}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 3 Simple Key Facts */}
+                  {primaryConn && firstLeg && nextLeg && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div className="text-xs text-slate-500 mb-0.5">Expected arrival</div>
+                        <div className="text-base font-bold text-navy-900">
+                          {formatTime(firstLeg.predictedArrivalIso)}
+                        </div>
+                        <div className="text-xs text-slate-500">at {firstLeg.toStationName}</div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div className="text-xs text-slate-500 mb-0.5">Next train departs</div>
+                        <div className="text-base font-bold text-navy-900">
+                          {formatTime(nextLeg.predictedDepartureIso)}
+                        </div>
+                        <div className="text-xs text-slate-500 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          In {formatCountdown(nextLeg.predictedDepartureIso)}
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div className="text-xs text-slate-500 mb-0.5">Estimated walk time</div>
+                        <div className="text-base font-bold text-navy-900">
+                          ~{primaryConn.risk.requiredTransferMinutes} min
+                          {primaryConn.risk.isTransferTimeEstimated ? ' (est.)' : ''}
+                        </div>
+                        <div className={`text-xs font-medium ${style.text}`}>
+                          {primaryConn.risk.remainingMarginMinutes >= 0
+                            ? `${primaryConn.risk.remainingMarginMinutes} min safety margin`
+                            : `${Math.abs(primaryConn.risk.remainingMarginMinutes)} min short`}
+                        </div>
                       </div>
                     </div>
+                  )}
 
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500 uppercase">Next Train</div>
-                      <div className="text-sm font-semibold text-slate-900">
-                        {nextLeg.trainNumber} · {formatTime(nextLeg.predictedDepartureIso)}
-                      </div>
-                      <div className="text-xs text-slate-600 truncate">{nextLeg.trainName}</div>
+                  {/* Primary Action + Trust Line */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+                        <FlaskConical className="w-3 h-3" />
+                        {journey.isDemo ? 'Demo Journey — Simulated Data' : 'Verified Journey Data'}
+                      </span>
+                      <span>Last updated: {formatDateTime(journey.lastMonitoredIso)}</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500 uppercase">
-                        Transfer Window
-                      </div>
-                      <div className={`text-sm font-bold ${style.text}`}>
-                        {primaryConn.risk.availableTransferMinutes}m available
-                      </div>
-                      <div className="text-xs text-slate-600">
-                        Need {primaryConn.risk.requiredTransferMinutes}m
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500 uppercase">
-                        Connection Countdown
-                      </div>
-                      <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-500" />
-                        {formatCountdown(nextLeg.predictedDepartureIso)}
-                      </div>
-                      <div className="text-xs text-slate-600">Until Train {nextLeg.trainNumber}</div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => void handleDelete(journey.journeyId)}
+                        className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-red-600 px-2 py-1"
+                        title="Remove journey"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Remove
+                      </button>
+                      <Link
+                        to={`/journeys/${journey.journeyId}`}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-accent hover:bg-blue-600 text-white text-sm font-semibold shadow-sm transition-colors"
+                      >
+                        Understand My Connection
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
                     </div>
                   </div>
-                )}
-
-                {primaryConn && (
-                  <div className={`p-3 rounded-xl ${style.bgSoft} text-xs text-slate-800 mb-4`}>
-                    <strong>Recommended Action:</strong> {primaryConn.risk.recommendedAction}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                  <button
-                    onClick={() => void handleDelete(journey.journeyId)}
-                    className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-red-600"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete
-                  </button>
-                  <Link
-                    to={`/journeys/${journey.journeyId}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold"
-                  >
-                    Open Risk Analysis & Demo Controls
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
                 </div>
+
+                {/* Compact Ask FogM Assistant for the primary journey */}
+                {idx === 0 && <AskFogm journey={journey} />}
               </div>
             );
           })}

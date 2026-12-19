@@ -1,14 +1,24 @@
+import { Info } from 'lucide-react';
 import type { ConfidenceLevel, RiskLevel } from '../types/fogm';
 import { RISK_STYLES } from '../utils/format';
 
-export function RiskBadge({ level }: { level: RiskLevel }) {
+export function RiskBadge({
+  level,
+  showTechnical = false,
+}: {
+  level: RiskLevel;
+  showTechnical?: boolean;
+}) {
   const style = RISK_STYLES[level];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${style.badge}`}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${style.badge}`}
     >
       <span className={`w-2 h-2 rounded-full ${style.dot}`} />
       {style.label}
+      {showTechnical && (
+        <span className="text-[10px] font-medium opacity-70">({style.technicalLabel})</span>
+      )}
     </span>
   );
 }
@@ -22,17 +32,18 @@ export function ConfidenceBadge({
 }) {
   const color =
     level === 'HIGH'
-      ? 'bg-slate-100 text-slate-800 border-slate-300'
+      ? 'bg-brand-soft text-navy-900 border-blue-200'
       : level === 'MEDIUM'
         ? 'bg-amber-50 text-amber-800 border-amber-200'
         : 'bg-red-50 text-red-800 border-red-200';
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border ${color}`}
-      title="Prediction confidence based on source reliability, data freshness, and station transfer certainty"
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${color}`}
+      title="Confidence depends on how fresh and reliable the train update is, and whether platform/station transfer times are estimated. It is never a guarantee."
     >
-      {score}% Confidence ({level})
+      <Info className="w-3 h-3 shrink-0" />
+      {score}% confidence
     </span>
   );
 }

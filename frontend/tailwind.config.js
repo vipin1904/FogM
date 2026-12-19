@@ -5,11 +5,18 @@ export default {
     extend: {
       colors: {
         navy: {
-          950: '#070D1F',
-          900: '#0B132B',
-          800: '#1C2541',
-          700: '#2A3759',
+          950: '#0D172B',
+          900: '#14213D',
+          800: '#1E3056',
+          700: '#2B4270',
         },
+        brand: {
+          soft: '#EAF3FF',
+          accent: '#3478F6',
+        },
+      },
+      fontFamily: {
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
     },
   },

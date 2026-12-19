@@ -45,38 +45,48 @@ export const RISK_STYLES: Record<
     text: string;
     dot: string;
     label: string;
+    technicalLabel: string;
+    emoji: string;
   }
 > = {
   LOW: {
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    border: 'border-emerald-300',
-    bgSoft: 'bg-emerald-50',
+    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    border: 'border-emerald-200',
+    bgSoft: 'bg-emerald-50/70',
     text: 'text-emerald-700',
     dot: 'bg-emerald-500',
-    label: 'LOW RISK',
+    label: 'Looking Good',
+    technicalLabel: 'LOW RISK',
+    emoji: '🟢',
   },
   MODERATE: {
-    badge: 'bg-amber-100 text-amber-800 border-amber-200',
-    border: 'border-amber-300',
-    bgSoft: 'bg-amber-50',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+    border: 'border-amber-200',
+    bgSoft: 'bg-amber-50/70',
     text: 'text-amber-700',
     dot: 'bg-amber-500',
-    label: 'MODERATE RISK',
+    label: 'Getting Tight',
+    technicalLabel: 'MODERATE RISK',
+    emoji: '🟡',
   },
   HIGH: {
-    badge: 'bg-orange-100 text-orange-800 border-orange-200',
-    border: 'border-orange-300',
-    bgSoft: 'bg-orange-50',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    border: 'border-orange-200',
+    bgSoft: 'bg-orange-50/70',
     text: 'text-orange-700',
     dot: 'bg-orange-500',
-    label: 'HIGH RISK',
+    label: 'Connection at Risk',
+    technicalLabel: 'HIGH RISK',
+    emoji: '🟠',
   },
   CRITICAL: {
-    badge: 'bg-red-100 text-red-800 border-red-200',
-    border: 'border-red-300',
-    bgSoft: 'bg-red-50',
+    badge: 'bg-red-50 text-red-800 border-red-200',
+    border: 'border-red-200',
+    bgSoft: 'bg-red-50/70',
     text: 'text-red-700',
     dot: 'bg-red-600',
-    label: 'CRITICAL RISK',
+    label: 'Action Needed',
+    technicalLabel: 'CRITICAL RISK',
+    emoji: '🔴',
   },
 };
